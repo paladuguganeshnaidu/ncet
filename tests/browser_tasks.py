@@ -186,6 +186,16 @@ def test_browser():
         page.locator('#task-review-submit').click()
         page.wait_for_function("window.__decision && window.__decision.decision==='approved'")
         assert page.locator('#task-review-dialog').is_hidden()
+        # An approved item exposes the HOD-only revocation action.
+        page.evaluate("window.__taskState='approved'")
+        page.locator('#refresh').click()
+        page.get_by_role('button',name='Revoke approval',exact=True).first.click()
+        assert page.locator('#task-review-title').inner_text()=='Revoke approval'
+        page.locator('#task-review-note').fill('Reopen to update the department figures and references.')
+        page.locator('#task-review-submit').click()
+        page.wait_for_function("window.__decision && window.__decision.note.includes('Reopen to update')")
+        assert page.evaluate('window.__decision.decision')=='needs_correction'
+        assert page.locator('#task-review-dialog').is_hidden()
         # HOD may independently approve despite an automated correction flag.
         page.evaluate("window.__taskState='correction_required';window.__report={summary:'Needs evidence review',rubric:{coverage_percent:100,assessed_weight:4,total_weight:4},document_signals:{page_count:1,word_count:47,citation_markers:1},reference_comparison:{available:true,overlap_percent:25,note:'Informational only'},findings:[{rule_id:'r1',title:'Required evidence',result:'issue',evidence:'<img src=x onerror=alert(1)>',issue:'Check the source',source:'ai'}]}")
         page.locator('#refresh').click()
