@@ -12,7 +12,7 @@
    manual_review:'Manual review',approved:'Approved'};
  const eventNames={created:'Reference uploaded',assigned:'Assigned to staff',
    submitted:'Staff submission received',on_hold:'On hold',resumed:'Work resumed',
-   approved:'Approved by HOD',correction_requested:'Corrections requested',
+   approved:'Approved by HOD',ai_approved:'Automatically approved',ai_rejected:'AI correction required',approval_revoked:'HOD revoked approval',correction_requested:'Corrections requested',
    deadline_changed:'Deadline changed',verification_finished:'Verification completed',
    reminder_sent:'Deadline reminder sent'};
  let data=null,request=null,queued=false,filter='all',page=0,lastExpanded=new Set(),searchTimer=null;
@@ -33,7 +33,7 @@
   ['total','Total tasks','All department tasks'],
   ['working','Working / on hold','Staff assignments'],
   ['reviewing','Awaiting review','Verification and HOD'],
-  ['approved','Approved','Final HOD decisions'],
+  ['approved','Approved','Automatic approvals and HOD overrides'],
   ['overdue','Overdue','Late open tasks']
  ];
  function cards(){
@@ -80,7 +80,7 @@
        <span class="daily-bar" title="${escape(d.date.toDateString())}: ${d.n} approvals" style="height:${Math.max(d.n/max*122,d.n?6:2)}px"></span>
        <span class="daily-date">${escape(d.date.toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</span>
        </div>`).join('')}
-     </div><p class="subtle chart-caption">Recorded HOD approvals by date · displayed in your local timezone.</p>`;
+     </div><p class="subtle chart-caption">Recorded AI and HOD approvals by date · displayed in your local timezone.</p>`;
  }
  function staffView(){
    const host=$('#dash-staff');
@@ -135,7 +135,7 @@
        <div class="track-expanded">
          <div class="track-time-grid"><p>Assigned to staff<strong>${escape(dateTime((t.history||[]).find(e=>e.event==='assigned')?.at))}</strong></p>
            <p>Submitted by staff<strong>${escape(dateTime(t.submitted_at))}</strong></p>
-           <p>Approved by HOD<strong>${escape(dateTime(t.approved_at))}</strong><small>${escape((t.history||[]).find(e=>e.event==='approved')?.actor||'')}</small></p>
+           <p>Approval recorded<strong>${escape(dateTime(t.approved_at))}</strong><small>${escape((t.history||[]).find(e=>['approved','ai_approved'].includes(e.event))?.actor||'')}</small></p>
            <p>Last updated<strong>${escape(dateTime(t.updated_at))}</strong></p></div>
          <h4>Activity timeline</h4>${history(t)}
        </div>

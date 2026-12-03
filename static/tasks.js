@@ -196,7 +196,7 @@ $('#per-file-rules').addEventListener('click',event=>{
 });
 addManualRule();setRulesMode();
 
-function showReport(task){
+async function showReport(task){
   const info=task.report||{},host=$('#report-body');host.replaceChildren();
   $('#report-title').textContent='Evidence review — '+task.file;
   const line=(parent,label,value)=>{const p=document.createElement('p');const b=document.createElement('strong');b.textContent=label+': ';p.append(b,document.createTextNode(String(value??'Not available')));parent.append(p)};
@@ -205,6 +205,12 @@ function showReport(task){
   line(host,'Review engine',info.ai_used?'AI-assisted checks · '+(info.model||'Configured provider'):'Manual or deterministic review');
   line(host,'Checklist score',task.score===null?'Not established':task.score+'%');
   line(host,'Human authorship',info.authorship_note||'Cannot be reliably inferred from a finished PDF.');
+  if(info.decision)line(host,'Automated decision',info.decision.reason);
+  if(info.submission_timing)line(host,'Submission timing',info.submission_timing.timeliness.replaceAll('_',' ')+' · '+(info.submission_timing.submitted_at||''));
+  if(info.independent_review)line(host,'Independent AI audit',info.independent_review.disputed_rule_ids.length?'Disagreement: manual review required':'Completed');
+  if(info.similarity){const s=info.similarity;line(host,'Internal similarity screening',s.status.replaceAll('_',' ')+' · '+s.compared_documents+' prior documents compared');line(host,'Similarity limitations',s.note);for(const m of s.matches||[])line(host,'Potential match',m.overlap_percent+'% non-template overlap · prior submission #'+m.submission_id)}
+  if(info.context_coverage)line(host,'Reference coverage',info.context_coverage.reference_pages+' reference pages · '+info.context_coverage.submission_pages+' submission pages');
+
   if(info.rubric){const r=info.rubric;line(host,'Checklist coverage',r.coverage_percent+'%');line(host,'Assessed weight',r.assessed_weight+' / '+r.total_weight);if(r.mandatory_failed?.length)line(host,'Required items not met',r.mandatory_failed.join(', '));if(r.unresolved?.length)line(host,'Items needing review',r.unresolved.join(', '))}
   if(info.document_signals){const d=info.document_signals;line(host,'Submitted document',d.page_count+' pages · '+d.word_count+' words · '+d.citation_markers+' citation markers'+(d.text_extraction_limited?' · limited OCR/text extraction':''))}
   if(info.reference_comparison){const r=info.reference_comparison;line(host,'Reference comparison',r.available?r.overlap_percent+'% shared 5-word passages in analyzed text':r.reason||'Not available');line(host,'Important qualification',r.note||'Similarity is not proof of plagiarism.')}
@@ -222,11 +228,12 @@ function showReport(task){
   }
   if(info.notes?.length){const note=document.createElement('p');note.textContent='Review notes: '+info.notes.join(' · ');host.append(note)}
   const history=document.createElement('h3');history.textContent='HOD decision history';host.append(history);
-  if(!task.decisions?.length)line(host,'History','Pending HOD decision.');
+  if(!task.decisions?.length)line(host,'History','No HOD overrides recorded.');
   for(const d of (task.decisions||[]))line(host,d.decision+(d.at?' · '+d.at:''),d.note);
   $('#report-dialog').showModal();
+  try{const revisions=await api('/api/tasks/'+task.id+'/review-history');if(!$('#report-dialog').open||$('#report-title').textContent!=='Evidence review — '+task.file)return;const heading=document.createElement('h3');heading.textContent='Submission revision history';host.append(heading);for(const rev of revisions.items||[]){line(host,'Revision '+rev.revision,(rev.report?.decision?.reason||rev.state)+' · '+(rev.submitted_at||''));}}catch(error){line(host,'Revision history','Unavailable: '+error.message)}
 }
-function actions(t){let html=`<button class="btn secondary smallbtn" data-op="reference" data-id="${t.id}">Reference PDF</button>`;if(t.latest_revision)html+=`<button class="btn secondary smallbtn" data-op="submission" data-id="${t.id}">Staff PDF · v${t.latest_revision}</button>`;if(role==='staff'&&['assigned','correction_required'].includes(t.state))html+=`<button class="btn smallbtn" data-op="submit" data-id="${t.id}">Submit</button>`;if(role==='hod'&&['assigned','on_hold'].includes(t.state))html+=`<button class="btn secondary smallbtn" data-op="hold" data-id="${t.id}" data-value="${t.state==='assigned'}">${t.state==='assigned'?'Hold':'Release'}</button>`;if(role==='hod'&&t.assigned_staff_id&&!['unassigned','approved'].includes(t.state))html+=`<button class="btn secondary smallbtn" data-op="deadline" data-id="${t.id}">Edit deadline</button>`;if(role==='hod'&&['awaiting_hod','manual_review','correction_required'].includes(t.state))html+=`<button class="btn smallbtn" data-op="decide" data-id="${t.id}">Decide</button>`;if(t.report?.summary||t.report?.findings?.length||t.report?.notes?.length)html+=`<button class="btn secondary smallbtn" data-op="report" data-id="${t.id}">Report</button>`;return html;}
+function actions(t){let html=`<button class="btn secondary smallbtn" data-op="reference" data-id="${t.id}">Reference PDF</button>`;if(t.latest_revision)html+=`<button class="btn secondary smallbtn" data-op="submission" data-id="${t.id}">Staff PDF · v${t.latest_revision}</button>`;if(role==='staff'&&['assigned','correction_required'].includes(t.state))html+=`<button class="btn smallbtn" data-op="submit" data-id="${t.id}">Submit</button>`;if(role==='hod'&&['assigned','on_hold'].includes(t.state))html+=`<button class="btn secondary smallbtn" data-op="hold" data-id="${t.id}" data-value="${t.state==='assigned'}">${t.state==='assigned'?'Hold':'Release'}</button>`;if(role==='hod'&&t.assigned_staff_id&&!['unassigned','approved'].includes(t.state))html+=`<button class="btn secondary smallbtn" data-op="deadline" data-id="${t.id}">Edit deadline</button>`;if(role==='hod'&&['awaiting_hod','manual_review','correction_required','approved'].includes(t.state))html+=`<button class="btn smallbtn" data-op="decide" data-id="${t.id}">${t.state==='approved'?'Revoke approval':'Decide'}</button>`;if(t.report?.summary||t.report?.findings?.length||t.report?.notes?.length)html+=`<button class="btn secondary smallbtn" data-op="report" data-id="${t.id}">Report</button>`;return html;}
 function table(){
  const body=$('#tasks');$('#queue-count').textContent=tasks.length+' tasks';
  $('#check-header').hidden=role!=='hod';
@@ -291,9 +298,10 @@ $('#assign-form').addEventListener('submit',async e=>{e.preventDefault();if(!sel
    const instructions=$('#auto-review-instructions').value.trim();
    if(instructions.length<10)return say('Explain what the AI should check against the reference PDF.',true);
    rules=[
-    {id:'reference_alignment',title:'Reference PDF structure and required content',type:'semantic',required:true,value:'',weight:40,instructions:'Check the submission against the uploaded HOD reference PDF. Identify missing sections, mismatched format and incomplete work. HOD review priorities: '+instructions},
+    {id:'reference_alignment',title:'Reference PDF structure and required content',type:'semantic',required:true,value:'',weight:30,instructions:'Check the submission against the uploaded HOD reference PDF, including page dimensions, typography, section order, headings, tables and other observable layout. Identify missing sections, mismatched format and incomplete work. HOD review priorities: '+instructions},
     {id:'claim_evidence',title:'Evidence and factual completeness',type:'semantic',required:true,value:'',weight:30,instructions:'Evaluate whether important factual claims have support in the submitted document. Flag missing, ambiguous or unverifiable evidence. HOD review priorities: '+instructions},
-    {id:'numerical_consistency',title:'Numerical and logical consistency',type:'semantic',required:true,value:'',weight:20,instructions:'Check reported totals, percentages, dates and internal contradictions where applicable; quote exact submitted evidence. HOD review priorities: '+instructions},
+    {id:'numerical_consistency',title:'Numerical and logical consistency',type:'semantic',required:true,value:'',weight:15,instructions:'Check reported totals, percentages, dates and internal contradictions where applicable; quote exact submitted evidence. HOD review priorities: '+instructions},
+    {id:'citation_integrity',title:'Citation and attribution quality',type:'semantic',required:false,value:'',weight:15,instructions:'Check that quoted or externally attributed content is clearly identified and citations are internally consistent. Do not infer plagiarism or verify external sources without access.'},
     {id:'writing_quality',title:'Professional writing quality',type:'grammar',required:false,value:'',weight:10,instructions:'Review organization, wording and clarity, quoting the submission where possible.'}
    ];
  }else if(useAI){if(!$('#review-confirm').checked)return say('Review the AI rule drafts for every selected PDF first.',true)}
@@ -302,7 +310,7 @@ $('#assign-form').addEventListener('submit',async e=>{e.preventDefault();if(!sel
   if(Object.keys(rules_by_task).length!==selected.size)return say('Add and complete a checklist for every selected PDF.',true);
  }else rules=manualRules();
  const ids=[...selected];
- const result=await api('/api/tasks/assign',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task_ids:ids,staff_id,notes:$('#notes').value.trim()||(mode==='auto'?'Complete and submit a PDF following the HOD reference format. Review priorities: '+$('#auto-review-instructions').value.trim():'Complete the assigned reference and submit a finished PDF for HOD review.'),use_generated_rules:useAI,confirmed_task_ids:useAI?ids:[],rules,rules_by_task,deadline})});
+ const result=await api('/api/tasks/assign',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task_ids:ids,staff_id,notes:$('#notes').value.trim()||(mode==='auto'?'Complete and submit a PDF following the HOD reference format. Review priorities: '+$('#auto-review-instructions').value.trim():'Complete the assigned reference and submit a finished PDF for automated review.'),use_generated_rules:useAI,confirmed_task_ids:useAI?ids:[],rules,rules_by_task,deadline})});
  selected.clear();$('#assignment-deadline').value='';
  say(`${result.assigned} assignments sent to staff inbox.`);await refresh();
 }catch(err){say(err.message,true)}});
@@ -350,7 +358,7 @@ if(btn.dataset.op==='hold'){await api(`/api/tasks/${id}/hold?hold=${btn.dataset.
 if(btn.dataset.op==='submit'){
  submittingTaskId=id;$('#task-submission-form').reset();$('#submission-error').hidden=true;
  $('#submission-task').textContent=t.file+(t.deadline?' · Due '+dueDate(t.deadline):'');
- $('#submission-instructions').textContent=t.notes||'Follow the reference PDF and submit the completed work for HOD review.';
+ $('#submission-instructions').textContent=t.notes||'Follow the reference PDF and submit the completed work for automated review.';
  $('#submission-reference').href=`/api/tasks/${id}/reference`;
  $('#submission-dialog').showModal();return;
 }
@@ -358,8 +366,9 @@ if(btn.dataset.op==='decide'){
  reviewingTaskId=id;
  const isApproval=t.state==='awaiting_hod';
  $('#task-review-decision').value=isApproval?'approved':'needs_correction';
- $('#task-review-title').textContent=isApproval?'Approve submitted work':'Request a correction';
- $('#task-review-description').textContent=`${t.file} · ${t.id}. This decision is recorded in the department task history.`;
+ $('#task-review-title').textContent=isApproval?'Approve submitted work':t.state==='approved'?'Revoke approval':'Request a correction';
+ $('#task-review-decision').querySelector('option[value="approved"]').disabled=t.state==='approved';
+ $('#task-review-description').textContent=`${t.file} · ${t.id}. This override is recorded in the department task history and sent to the faculty member.`;
  $('#task-review-note').value='';$('#task-review-note').placeholder=isApproval?'Explain the approval decision and any follow-up.':'Describe the specific correction the staff member should make.';
  $('#task-review-note-hint').textContent=isApproval?'A clear note helps the department retain a useful record.':'A specific correction is required (at least 10 characters).';
  $('#task-review-error').hidden=true;$('#task-review-submit').textContent=isApproval?'Approve task':'Send correction request';

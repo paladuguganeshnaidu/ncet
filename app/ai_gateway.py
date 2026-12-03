@@ -18,6 +18,7 @@ from .database import IntegrationSetting
 
 NVIDIA_URL = 'https://integrate.api.nvidia.com/v1/chat/completions'
 NVIDIA_DEFAULT_MODEL = 'nvidia/nemotron-3-super-120b-a12b'
+NVIDIA_ULTRA_MODEL = 'nvidia/nemotron-3-ultra-550b-a55b'
 logger = logging.getLogger(__name__)
 
 
@@ -81,6 +82,11 @@ def review_json(provider: Provider, system: str, payload: dict, *, max_tokens: i
         # The hosted Nemotron API defaults to streaming and extended reasoning.
         # Explicit non-streaming, no-reasoning mode fits our bounded JSON parser.
         body.update(temperature=1.0, top_p=0.95, reasoning_effort='none')
+    if provider.url == NVIDIA_URL and provider.model == NVIDIA_ULTRA_MODEL:
+        # NVIDIA documents thinking via chat_template_kwargs. The model does not
+        # advertise structured output, so parse its JSON locally as usual.
+        body.update(temperature=1.0, top_p=0.95, chat_template_kwargs={'enable_thinking': True})
+        body['max_tokens'] = max(16384, max_tokens)
     if provider.url == NVIDIA_URL and provider.model.startswith('nvidia/nemotron-3.5-'):
         # Nemotron 3.5 thinking consumes the bounded JSON answer budget by default.
         # Use its documented chat template option for a direct structured answer.
@@ -90,7 +96,7 @@ def review_json(provider: Provider, system: str, payload: dict, *, max_tokens: i
     if provider.url != NVIDIA_URL:
         body['response_format'] = {'type': 'json_object'}
     headers = {'Authorization': 'Bearer ' + provider.key, 'Content-Type': 'application/json'}
-    with httpx.Client(timeout=httpx.Timeout(95.0, connect=12.0),
+    with httpx.Client(timeout=httpx.Timeout(180.0 if provider.model == NVIDIA_ULTRA_MODEL else 95.0, connect=12.0),
                       follow_redirects=False) as client:
         for attempt in range(2):
             try:
@@ -144,4 +150,4 @@ def review_json(provider: Provider, system: str, payload: dict, *, max_tokens: i
                                len(raw) if isinstance(raw, str) else 0, body['max_tokens'])
                 if attempt:
                     raise
-                body['max_tokens'] = min(8192, max(4096, body['max_tokens'] * 2))
+                body['max_tokens'] = min(32768 if provider.model == NVIDIA_ULTRA_MODEL else 8192, max(4096, body['max_tokens'] * 2))

@@ -1,4 +1,4 @@
-"""Three complexity tiers of the HOD -> staff -> AI -> HOD review lifecycle.
+"""Three complexity tiers of the HOD -> staff -> AI -> optional HOD override lifecycle.
 
 All reports are synthetic and the model is stubbed: this is a deterministic
 integration regression, not a paid NVIDIA request or evidence about authorship.
@@ -12,7 +12,7 @@ from app.taskflow import run_task_once
 from app.verification import Extracted
 
 PDF = b'%PDF-1.7\n1 0 obj<</Type/Catalog>>endobj\n%%EOF'
-LEVELS = {'easy': (2, 2, 100, 'awaiting_hod'),
+LEVELS = {'easy': (2, 2, 100, 'approved'),
           'medium': (4, 3, 75, 'correction_required'),
           'hard': (6, 4, 67, 'correction_required')}
 
@@ -79,7 +79,7 @@ def test_three_level_hod_staff_ai_human_review(client, login, monkeypatch):
         passed = {v[0]: v[1] for v in LEVELS.values()}[count]
         calls.append(count)
         return {
-            'summary': f'Synthetic {count}-rule review completed; HOD decides final approval.',
+            'summary': f'Synthetic {count}-rule review completed; automated policy decides approval.',
             'evaluations': [{
                 'rule_id': rule['id'],
                 'result': 'pass' if index < passed else 'issue',
@@ -121,13 +121,13 @@ def test_three_level_hod_staff_ai_human_review(client, login, monkeypatch):
 
         assert sorted(calls) == [2, 4, 6]
         easy = tasks['easy']['id']
-        approved = client.post(
+        revoked = client.post(
             f'/api/tasks/{easy}/decide',
             headers={'X-CSRF-Token': hod_csrf},
-            json={'decision': 'approved',
-                  'note': 'HOD independently verified the synthetic easy assignment.'},
+            json={'decision': 'needs_correction',
+                  'note': 'HOD requests an updated synthetic easy assignment.'},
         )
-        assert approved.status_code == 200, approved.text
-        assert approved.json()['state'] == 'approved'
+        assert revoked.status_code == 200, revoked.text
+        assert revoked.json()['state'] == 'correction_required'
         assert next(item for item in staff.get('/api/tasks').json()['items']
-                    if item['id'] == easy)['state'] == 'approved'
+                    if item['id'] == easy)['state'] == 'correction_required'

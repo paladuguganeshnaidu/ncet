@@ -105,7 +105,7 @@ body.ncet-profile-page{margin:0;color-scheme:light;background:#F4F6F9;color:#172
 .resume-anchors{position:relative;gap:6px;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;scrollbar-color:#ffffff55 transparent}
 .resume-anchors a{flex:0 0 auto;display:inline-flex;align-items:center;min-height:42px;border-radius:9px;padding:10px 17px;
  color:#e0e9f8;position:relative;white-space:nowrap;font-weight:700;
- transition:background-color .2s ease,color .2s ease,box-shadow .2s ease}
+ transition:box-shadow .2s ease}
 .resume-anchors a:hover{background:#ffffff16;color:#fff}
 .resume-anchors a[aria-selected="true"]{color:#0E2455;background:#fff;box-shadow:0 2px 13px #08173335}
 .resume-anchors a[aria-selected="true"]::after{content:"";position:absolute;bottom:3px;left:18%;right:18%;height:3px;border-radius:9px;background:#F6872A}

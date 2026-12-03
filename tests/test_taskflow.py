@@ -171,7 +171,7 @@ def test_scoring_threshold_requires_actual_provider_and_no_uncertainty(client,lo
     monkeypatch.setattr(tf,'review_json',fake_ai)
     with TestClient(app) as staff:
         s=login(staff,'staff')
-        for num,expected in [(3,'correction_required'),(4,'awaiting_hod')]:
+        for num,expected in [(3,'correction_required'),(4,'approved')]:
             fake_ai.passed=num
             res=staff.post(f'/api/tasks/{id}/submit',headers={'X-CSRF-Token':s},files={'file':('completed.pdf',PDF,'application/pdf')})
             assert res.status_code==201,res.text
@@ -402,3 +402,44 @@ def test_staff_submission_downloads_preserve_department_and_approved_version_sco
             assert member.get(f'/api/tasks/{task_id}/submission?revision=1').status_code==404
     with TestClient(app) as anonymous:
         assert anonymous.get(f'/api/tasks/{task_id}/submission').status_code==401
+
+
+def test_automatic_approval_and_hod_reopen(client, login, monkeypatch):
+    from app import taskflow as tf
+    from app.verification import Extracted
+    h=login(client,'hod');tid=_batch(client,h,1)[0]
+    rules=[{'id':'check_content','title':'Content requirements','type':'semantic','required':True,'instructions':'Check the report'}]
+    assert client.post('/api/tasks/assign',headers={'X-CSRF-Token':h},json={'task_ids':[tid],
+         'staff_id':_staff_id(),'notes':'Complete this academic document.','rules':rules}).status_code==200
+    monkeypatch.setattr(tf,'select_provider',lambda db:Provider('NVIDIA',tf.NVIDIA_ULTRA_MODEL,'https://integrate.api.nvidia.com/v1/chat/completions','test-key'))
+    monkeypatch.setattr('app.verification.extract_document',lambda *args:Extracted(['This document contains the verified evidence for the assigned academic report.'],1,False,[]))
+    calls=[]
+    def evaluate(provider, system, payload, max_tokens=2200):
+        calls.append(system)
+        return {'evaluations':[{'rule_id':'check_content','result':'pass','confidence':.99,
+                    'evidence':'verified evidence for the assigned academic report'}]}
+    monkeypatch.setattr(tf,'review_json',evaluate)
+    with TestClient(app) as staff:
+        s=login(staff,'staff')
+        def submit():
+            return staff.post(f'/api/tasks/{tid}/submit',headers={'X-CSRF-Token':s},
+                files={'file':('completed.pdf',PDF,'application/pdf')})
+        assert submit().status_code==201
+        assert run_task_once()
+        row=staff.get('/api/tasks').json()['items'][0]
+        assert row['state']=='approved' and row['score']==100
+        assert row['report']['independent_review']['performed'] and len(calls)==2
+        assert any('automatically approved' in n['text'] for n in staff.get('/api/tasks/notifications/inbox').json()['items'])
+        assert submit().status_code==409
+        assert client.post(f'/api/tasks/{tid}/decide',headers={'X-CSRF-Token':h},json={'decision':'needs_correction','note':'Revise the report with the latest department figures.'}).json()['state']=='correction_required'
+        assert submit().json()['revision']==2
+        assert run_task_once()
+        history=staff.get(f'/api/tasks/{tid}/review-history').json()['items']
+        assert [r['revision'] for r in history]==[2,1]
+        assert all(r['report']['decision']['state']=='approved' for r in history)
+        assert all('timeliness' in r['report']['submission_timing'] for r in history)
+        assert len(calls)==4
+        dash=client.get('/api/tasks/dashboard').json()
+        events=[e['event'] for t in dash['tasks'] if t['id']==tid for e in t['history']]
+        assert events.count('ai_approved')==2 and 'approval_revoked' in events
+        assert len(dash['daily_approvals'])==2
