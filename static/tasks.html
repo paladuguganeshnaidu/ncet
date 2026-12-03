@@ -19,7 +19,7 @@
 <label for="assignment-deadline">Submission deadline <span class="subtle">(optional)</span>
 <input id="assignment-deadline" type="datetime-local" aria-describedby="assignment-deadline-help">
 <span class="subtle" id="assignment-deadline-help">Uses your device's local time. Staff will see the deadline and overdue status in their task queue.</span>
-</label><div class="draft-review" aria-label="Document review requirements"><h3 style="margin:12px 0">AI assessment requirements</h3><p class="subtle">Your uploaded reference PDF defines the expected format. AI reads its headings, structure, instructions and examples when reviewing staff work. No manual checklist is required.</p><div id="auto-review-config"><label for="auto-review-instructions">What should the AI test against this reference PDF?<textarea id="auto-review-instructions" minlength="10" maxlength="800" required placeholder="Example: Check every required section, factual completeness, dates, calculations, supporting evidence, and whether the completed work follows the uploaded PDF format."></textarea></label><p class="subtle">Explain review priorities in normal language. AI findings are advisory; the HOD makes the final decision.</p></div>
+</label><div class="draft-review" aria-label="Document review requirements"><h3 style="margin:12px 0">AI assessment requirements</h3><p class="subtle">Your uploaded reference PDF defines the expected format. AI reads its headings, structure, instructions and examples when reviewing staff work. No manual checklist is required.</p><div id="auto-review-config"><label for="auto-review-instructions">What should the AI test against this reference PDF?<textarea id="auto-review-instructions" minlength="10" maxlength="800" required placeholder="Example: Check every required section, factual completeness, dates, calculations, supporting evidence, and whether the completed work follows the uploaded PDF format."></textarea></label><p class="subtle">Explain review priorities in normal language. Verified scores above 75% are automatically approved when mandatory requirements are met. Scores at or below 75% require correction. Uncertain results or potential source overlap require human review. HOD may revoke approval at any time.</p></div>
 <label for="rules-mode">How should requirements be prepared?<select id="rules-mode"><option value="auto">AI compares the uploaded PDF automatically</option><option value="manual">Advanced: HOD checklist</option><option value="ai">Advanced: review AI rule suggestions</option></select></label>
 <p id="manual-help" class="subtle">Optional advanced controls: define exact checklist items when a deterministic rule is needed. Automatic PDF comparison is recommended for ordinary assignments.</p>
 <label id="per-file-toggle-label" class="per-file-toggle" hidden><input type="checkbox" id="per-file-toggle"> Customize the checklist for each selected PDF</label>
@@ -48,7 +48,7 @@
     <button type="button" data-dash-status="all"><span>Total tasks</span><strong>0</strong><small>All reference tasks</small></button>
     <button type="button" data-dash-status="working"><span>Working / on hold</span><strong>0</strong><small>Staff assignments</small></button>
     <button type="button" data-dash-status="reviewing"><span>Awaiting review</span><strong>0</strong><small>Verification & HOD review</small></button>
-    <button type="button" data-dash-status="approved"><span>Approved</span><strong>0</strong><small>Final HOD decisions</small></button>
+    <button type="button" data-dash-status="approved"><span>Approved</span><strong>0</strong><small>AI approvals and HOD overrides</small></button>
     <button type="button" data-dash-status="overdue"><span>Overdue</span><strong>0</strong><small>Late, not yet approved</small></button>
   </div>
   <div class="dashboard-visuals">
@@ -86,7 +86,7 @@
 <section class="panel" id="discussion-digests" hidden><header><h2>BCA project discussion reviews</h2><span class="tag">4 windows / day</span></header><div id="digest-list" class="feed">No summaries yet.</div><p class="subtle">Shared project discussions only. The system does not evaluate students' personalities or private complaints. Summaries require an active worker and AI provider.</p></section>
 </div>
 </div></main>
-<footer><span>© 2026 Nagarjuna College of Engineering and Technology · Authorized users only</span><span>Document verification → HOD decision → Institutional oversight</span></footer>
+<footer><span>© 2026 Nagarjuna College of Engineering and Technology · Authorized users only</span><span>Document verification → Automatic decision → Institutional oversight</span></footer>
 <dialog id="submission-dialog" aria-labelledby="submission-title">
 <form id="task-submission-form"><div class="overline">STAFF SUBMISSION</div><h2 id="submission-title">Submit completed work</h2><p id="submission-task" class="subtle"></p><div class="submission-brief"><h3>Assignment instructions</h3><p id="submission-instructions"></p><a id="submission-reference" class="btn secondary" href="#">Download reference PDF</a></div><label for="submission-file">Your completed PDF<input id="submission-file" type="file" accept=".pdf,application/pdf" required aria-describedby="submission-file-help"></label><p id="submission-file-help" class="subtle">PDF only · maximum 10 MB. Your document is compared with the HOD reference. Findings are advisory and your HOD makes the final decision.</p><p id="submission-error" role="alert" hidden></p><div class="deadline-dialog-actions"><button class="btn secondary" id="submission-cancel" type="button">Cancel</button><button class="btn" id="submission-save" type="submit">Submit for review</button></div></form></dialog>
 <dialog id="deadline-dialog" aria-labelledby="deadline-title">
@@ -104,8 +104,8 @@
   <form id="task-review-form">
     <h2 id="task-review-title">Review submitted work</h2>
     <p id="task-review-description" class="subtle"></p>
-    <label for="task-review-decision">Final HOD decision
-      <select id="task-review-decision" required><option value="approved">Approve after independent review</option><option value="needs_correction">Request staff correction</option></select>
+    <label for="task-review-decision">HOD review / override
+      <select id="task-review-decision" required><option value="approved">Approve after independent review</option><option value="needs_correction">Revoke approval / request correction</option></select>
     </label>
     <p class="subtle">Automated flags are recommendations. Approval after a flag requires an independent evidence review and an audit note.</p>
     <label for="task-review-note">Review note <span id="task-review-note-hint" class="subtle"></span>
@@ -122,5 +122,5 @@
   <div class="deadline-dialog-actions"><button class="btn secondary" id="report-close" type="button">Close report</button></div>
 </dialog>
 <div id="toast" role="status" aria-live="polite" hidden></div>
-<script src="/static/tasks.js?v=20261126-workflow" defer></script><script src="/static/hod-dashboard.js?v=20261021-reminders" defer></script><script src="/static/notifications.js?v=20261104" defer></script><script src="/static/institutional-ui.js?v=20261017d" defer></script></body></html>
+<script src="/static/tasks.js?v=20261203-ai-review-20261126-workflow" defer></script><script src="/static/hod-dashboard.js?v=20261203-ai-review-20261021-reminders" defer></script><script src="/static/notifications.js?v=20261104" defer></script><script src="/static/institutional-ui.js?v=20261017d" defer></script></body></html>
 
