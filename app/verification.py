@@ -74,13 +74,26 @@ def extract_document(filename: str, data: bytes) -> Extracted:
                 layouts=[]; fonts={}
                 for i,p in enumerate(document):
                     text=p.get_text(sort=True).strip()
-                    if i<20:
-                        layouts.append({'page':i+1,'width_pt':round(p.rect.width,1),'height_pt':round(p.rect.height,1)})
-                        for block in p.get_text('dict').get('blocks',[]):
-                            for line in block.get('lines',[]):
-                                for span in line.get('spans',[]):
-                                    font=(span.get('font',''),round(float(span.get('size',0)),1))
-                                    fonts[font]=fonts.get(font,0)+len(span.get('text',''))
+                    # Inspect observable page geometry for every extracted page, without loading image bytes.
+                    page_fonts={};bounds=[];line_count=0
+                    blocks=p.get_text('dict',flags=fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES).get('blocks',[])
+                    for block in blocks:
+                        for line in block.get('lines',[]):
+                            line_count+=1
+                            for span in line.get('spans',[]):
+                                font=(span.get('font',''),round(float(span.get('size',0)),1))
+                                count=len(span.get('text',''))
+                                fonts[font]=fonts.get(font,0)+count
+                                page_fonts[font]=page_fonts.get(font,0)+count
+                                if count and span.get('bbox'):bounds.append(span['bbox'])
+                    detail={'page':i+1,'width_pt':round(p.rect.width,1),'height_pt':round(p.rect.height,1),
+                            'text_line_count':line_count,
+                            'font_samples':[{'family':k[0],'size_pt':k[1],'chars':n}
+                                for k,n in sorted(page_fonts.items(),key=lambda kv:kv[1],reverse=True)[:6]]}
+                    if bounds:
+                        detail['text_bounds_pt']=[round(min(b[0] for b in bounds),1),round(min(b[1] for b in bounds),1),
+                                                  round(max(b[2] for b in bounds),1),round(max(b[3] for b in bounds),1)]
+                    layouts.append(detail)
                     
                     if len(text)<25:
                         if i>=MAX_OCR_PAGES:
