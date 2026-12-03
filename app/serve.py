@@ -78,11 +78,12 @@ def main() -> int:
         programs.append([sys.executable, '-m', 'app.worker'])
     children: list[subprocess.Popen] = []
     interrupted = False
+    demo_job = None
 
     def terminate_children(*_):
         nonlocal interrupted
         interrupted = True
-        for child in children:
+        for child in children + ([demo_job] if demo_job is not None else []):
             if child.poll() is None:
                 child.terminate()
 
@@ -93,7 +94,14 @@ def main() -> int:
             child = subprocess.Popen(command)
             children.append(child)
             log.info('Started %s (pid %s)', command[2] if len(command) > 2 else command[0], child.pid)
+        if os.getenv('NCET_DEMO_SEED_ONCE') == 'synthetic-v2':
+            # Optional operator-requested demo job; failure must not stop the production API.
+            demo_job = subprocess.Popen([sys.executable, '-m', 'app.demo_seed', '--live', '--render-local'])
+            log.info('Opt-in synthetic demo job started.')
         while not interrupted:
+            if demo_job is not None and demo_job.poll() is not None:
+                log.info('Synthetic demo job exited with status %s.', demo_job.returncode)
+                demo_job = None
             for child in children:
                 code = child.poll()
                 if code is not None:
@@ -103,7 +111,7 @@ def main() -> int:
             time.sleep(1)
     finally:
         terminate_children()
-        for child in children:
+        for child in children + ([demo_job] if demo_job is not None else []):
             try:
                 child.wait(timeout=15)
             except subprocess.TimeoutExpired:
