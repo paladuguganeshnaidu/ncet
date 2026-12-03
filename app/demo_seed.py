@@ -8,6 +8,7 @@ privately. Never put credentials in this file or in command-line arguments.
 import os
 import secrets
 import sys
+import time
 from contextlib import ExitStack
 
 import httpx
@@ -15,12 +16,30 @@ import httpx
 ORIGIN = "https://ncet-verifyflow.onrender.com"
 DEPT = "Computer Applications"
 ROWS = [
-    ("1NC99BCA901DEMO", "Ananya Rao (Demo)", DEPT, 3, "Campus Helpdesk Assistant", ["Python", "SQL", "FastAPI"]),
-    ("1NC99BCA902DEMO", "Karthik Shetty (Demo)", DEPT, 5, "Library Resource Finder", ["JavaScript", "HTML", "CSS"]),
-    ("1NC99BCA903DEMO", "Meghana Reddy (Demo)", DEPT, 5, "Student Event Planner", ["Python", "Pandas", "Git"]),
-    ("1NC99BCA904DEMO", "Nikhil Gowda (Demo)", DEPT, 1, "Study Notes Organizer", ["Java", "SQL", "Git"]),
-    ("1NC99CS901DEMO", "Sanjana Hegde (Demo)", "Computer Science & Engineering", 5, "Document Search Prototype", ["Python", "Embeddings", "Docker"]),
-    ("1NC99ME901DEMO", "Aditya Kulkarni (Demo)", "Mechanical Engineering", 3, "Workshop Inventory Tracker", ["CAD", "Python", "Excel"]),
+    ("1NC99BCA901DEMO", "Ananya Rao (Demo)", "Computer Applications", 3, "Campus Helpdesk Assistant", ["Python","SQL","FastAPI","Git","REST APIs","HTML","CSS","JavaScript","Linux","PostgreSQL"]),
+    ("1NC99BCA902DEMO", "Karthik Shetty (Demo)", "Computer Applications", 5, "Library Resource Finder", ["JavaScript","HTML","CSS","React","Node.js","Express","MongoDB","Git","UI Design","REST APIs"]),
+    ("1NC99BCA903DEMO", "Meghana Reddy (Demo)", "Computer Applications", 7, "Student Event Planner", ["Python","Pandas","Git","Flask","SQLite","Excel","Data Visualization","HTML","CSS","Testing"]),
+    ("1NC99BCA904DEMO", "Nikhil Gowda (Demo)", "Computer Applications", 1, "Study Notes Organizer", ["Java","SQL","Git","Spring Boot","HTML","CSS","JDBC","OOP","JUnit","Linux"]),
+    ("1NC99BCA905DEMO", "Aishwarya Kumar (Demo)", "Computer Applications", 3, "Attendance Analytics Dashboard", ["Python","Pandas","NumPy","SQL","Power BI","Excel","Matplotlib","Git","Statistics","Data Cleaning"]),
+    ("1NC99BCA906DEMO", "Rohan Prasad (Demo)", "Computer Applications", 5, "Campus Lost and Found", ["React","TypeScript","Firebase","CSS","Git","Figma","JavaScript","REST APIs","Accessibility","Testing"]),
+    ("1NC99BCA907DEMO", "Deepika Nair (Demo)", "Computer Applications", 7, "Digital Lab Manual", ["HTML","CSS","JavaScript","Markdown","Git","Figma","Python","Technical Writing","Accessibility","Responsive Design"]),
+    ("1NC99BCA908DEMO", "Varun Bhat (Demo)", "Computer Applications", 1, "Expense Tracker", ["Java","Kotlin","Android","SQLite","Git","OOP","UI Design","REST APIs","Testing","Gradle"]),
+    ("1NC99BCA909DEMO", "Sneha Patil (Demo)", "Computer Applications", 3, "Placement Preparation Portal", ["Python","Django","PostgreSQL","HTML","CSS","JavaScript","Git","Docker","REST APIs","Testing"]),
+    ("1NC99BCA910DEMO", "Manoj Reddy (Demo)", "Computer Applications", 5, "Course Feedback Dashboard", ["Python","Flask","SQL","Pandas","Chart.js","HTML","CSS","JavaScript","Git","Data Visualization"]),
+    ("1NC99BCA911DEMO", "Ishita Menon (Demo)", "Computer Applications", 7, "College Club Directory", ["React","Node.js","TypeScript","MongoDB","Git","CSS","Figma","REST APIs","Testing","Accessibility"]),
+    ("1NC99BCA912DEMO", "Arjun Nayak (Demo)", "Computer Applications", 1, "Quiz Practice Platform", ["Python","FastAPI","PostgreSQL","JavaScript","HTML","CSS","Git","Docker","Pytest","REST APIs"]),
+    ("1NC99CS901DEMO", "Sanjana Hegde (Demo)", "Computer Science & Engineering", 3, "Document Search Prototype", ["Python","Embeddings","Docker","PyTorch","Transformers","RAG","FastAPI","Vector Search","Git","SQL"]),
+    ("1NC99CS902DEMO", "Vikram Rao (Demo)", "Computer Science & Engineering", 5, "Network Monitoring Dashboard", ["Python","Linux","Networking","Wireshark","SQL","Docker","Git","FastAPI","Prometheus","Grafana"]),
+    ("1NC99CS903DEMO", "Neha Joshi (Demo)", "Computer Science & Engineering", 7, "Image Classification Lab", ["Python","PyTorch","NumPy","OpenCV","scikit-learn","Matplotlib","Git","CUDA","Pandas","Jupyter"]),
+    ("1NC99CS904DEMO", "Harish Kumar (Demo)", "Computer Science & Engineering", 1, "Cloud Cost Explorer", ["Python","AWS","Docker","Linux","Git","Terraform","SQL","FastAPI","Pandas","CI/CD"]),
+    ("1NC99CS905DEMO", "Pooja Reddy (Demo)", "Computer Science & Engineering", 3, "Accessible Campus Maps", ["TypeScript","React","CSS","Figma","Git","Accessibility","GeoJSON","Node.js","Testing","REST APIs"]),
+    ("1NC99CS906DEMO", "Siddharth Jain (Demo)", "Computer Science & Engineering", 5, "Code Review Assistant", ["Python","LLMs","Prompt Engineering","Git","FastAPI","Docker","Pytest","Linux","JSON","REST APIs"]),
+    ("1NC99ME901DEMO", "Aditya Kulkarni (Demo)", "Mechanical Engineering", 7, "Workshop Inventory Tracker", ["CAD","Python","Excel","SolidWorks","AutoCAD","SQL","Git","Engineering Drawing","MATLAB","Data Analysis"]),
+    ("1NC99ME902DEMO", "Kavya Desai (Demo)", "Mechanical Engineering", 1, "Thermal Analysis Lab", ["MATLAB","Python","ANSYS","Excel","CAD","Thermodynamics","Data Analysis","Simulation","Technical Writing","Git"]),
+    ("1NC99ME903DEMO", "Rahul Hegde (Demo)", "Mechanical Engineering", 3, "Robotics Assembly Prototype", ["SolidWorks","Arduino","C++","CAD","Python","Sensors","Robotics","Git","MATLAB","Prototyping"]),
+    ("1NC99ME904DEMO", "Tanvi Prakash (Demo)", "Mechanical Engineering", 5, "Energy Monitoring Prototype", ["Python","MATLAB","Excel","Arduino","Sensors","CAD","Data Visualization","SQL","Git","Simulation"]),
+    ("1NC99ME905DEMO", "Pranav Shetty (Demo)", "Mechanical Engineering", 7, "Maintenance Planning Tool", ["Excel","Python","SQL","CAD","SolidWorks","Data Analysis","Git","Project Planning","MATLAB","Technical Writing"]),
+    ("1NC99ME906DEMO", "Nandita Rao (Demo)", "Mechanical Engineering", 1, "Design Optimization Study", ["CAD","ANSYS","MATLAB","Python","SolidWorks","Simulation","Excel","Data Analysis","Git","Engineering Drawing"]),
 ]
 STAFF = "demo.verifyflow.faculty"
 
@@ -40,6 +59,11 @@ def session(stack, factory, username, password, role):
     if data["user"]["role"] != role:
         raise RuntimeError("Unexpected authenticated role")
     c.headers["X-CSRF-Token"] = data["csrf"]
+    # The opt-in Render runner uses loopback HTTP only; production cookies remain Secure externally.
+    if isinstance(c, httpx.Client) and str(c.base_url).startswith("http://127.0.0.1:"):
+        for cookie in c.cookies.jar:
+            if cookie.name == "ncet_session":
+                cookie.secure = False
     check(c, "GET", "/api/auth/me")
     return c, data["user"]
 
@@ -112,30 +136,32 @@ def run(factory):
             check(s, "GET", "/api/bca/me")
             check(s, "GET", "/api/users", 403)
             check(s, "PUT", "/api/bca/showcase/me", json={
-                "full_name": name, "about": "Fictional demonstration profile for the VerifyFlow pilot.",
-                "skills": skills, "interests": ["Software development", "Team projects"],
+                "full_name": name, "about": "Fictional demonstration profile for the VerifyFlow pilot. Exploring " + project.lower() + " through hands-on academic practice. Skills and projects are illustrative, not verified qualifications.",
+                "skills": skills, "interests": ["Academic projects", "Team collaboration", "Problem solving", skills[0]],
                 "projects": [{"title": project, "description": "Illustrative academic project, not a real submission.", "technologies": skills}],
-                "publish": False})
-            check(s, "PUT", "/api/community/me", json={"bio": "Demo student profile; fictional data.", "skills": ", ".join(skills)})
+                "publish": True})
+            check(anon, "GET", "/api/bca/directory/" + usn)
+            check(anon, "GET", "/students/profile/" + usn)
+            check(s, "PUT", "/api/community/me", json={"bio": "Demo student profile; fictional data.", "skills": ", ".join(skills)[:220]})
             post = check(s, "POST", "/api/community/posts", 201, json={
                 "title": "[DEMO] " + project, "description": "Synthetic academic collaboration example for demonstrating the department project board.",
                 "help_needed": "Looking for help with testing and documentation."})
             posts.append(post["id"])
             subjects = ("Lab timetable clarification", "Library resource request", "Practice assessment schedule", "Project submission format", "Software lab access", "Workshop schedule")
             case = check(s, "POST", "/api/bca/cases", 201, json={
-                "category": "request", "subject": "[DEMO] " + subjects[i],
+                "category": ("academics", "documentation", "examinations", "request", "facilities", "other")[i % 6], "subject": "[DEMO] " + subjects[i % len(subjects)],
                 "description": "Fictional student service request for demonstrating the workflow. No actual complaint is being made."})
             cases.append(case["reference"])
             check(s, "GET", "/api/bca/cases/" + case["reference"])
             check(s, "GET", "/api/alerts/inbox")
         check(students[0], "GET", "/api/bca/cases/" + cases[1], 404)
         check(students[1], "POST", f"/api/community/posts/{posts[0]}/comments", 201, json={"message": "[DEMO] I can help with test cases and documentation."})
-        for i, state in ((1, "in_review"), (2, "resolved"), (3, "closed")):
+        for i, state in ((1, "in_review"), (2, "resolved"), (3, "closed"), (5, "in_review"), (6, "resolved"), (7, "closed"), (9, "resolved"), (10, "in_review")):
             check(hod, "POST", f"/api/bca/cases/{cases[i]}/messages", json={"message": "[DEMO] Request acknowledged; example response only."})
             check(hod, "PATCH", f"/api/bca/cases/{cases[i]}/status", json={"status": state, "note": "[DEMO] Illustrative status transition."})
         check(principal, "GET", f"/api/bca/cases/{cases[0]}", 403)
         check(hod, "PUT", f"/api/bca/students/{ROWS[0][0]}/priority", json={"stars": 2})
-        names = ["demo-academic-report.pdf", "demo-lab-inventory.pdf", "demo-course-outcomes.pdf"]
+        names = ["demo-" + name + ".pdf" for name in ("academic-report", "lab-inventory", "course-outcomes", "lesson-plan", "attendance-summary", "project-review", "library-review", "seminar-report", "assessment-plan", "workshop-summary", "department-plan", "quality-checklist")]
         created = check(hod, "POST", "/api/tasks/batches", 201, data={"title": "[DEMO] Department academic records"},
                         files=[("files", (name, pdf_bytes(name), "application/pdf")) for name in names])
         tasks = check(hod, "GET", "/api/tasks")["items"]
@@ -147,7 +173,8 @@ def run(factory):
         check(staff, "GET", f"/api/tasks/{ids[0]}/reference")
         check(staff, "POST", f"/api/tasks/{ids[0]}/submit", 201, files={"file": ("demo-completed.pdf", pdf_bytes("Sample completion"), "application/pdf")})
         check(hod, "POST", f"/api/tasks/{ids[1]}/hold", params={"hold": "true"})
-        for title in ("Academic audit sample", "Course outcomes sample"):
+        check(staff, "POST", f"/api/tasks/{ids[2]}/submit", 201, files={"file": ("demo-completed-2.pdf", pdf_bytes("Sample completion two"), "application/pdf")})
+        for title in ("Academic audit sample", "Course outcomes sample", "Lab inventory sample", "Lesson plan sample", "Workshop report sample", "Project review sample", "Library review sample", "Seminar report sample", "Attendance summary sample", "Quality checklist sample"):
             result = check(staff, "POST", "/api/documents", 201, data={"title": "[DEMO] " + title, "category": "Academic Audit",
                            "year": "2026-27", "description": "Fictional academic document for demonstration only."},
                            files={"file": ("demo-report.pdf", pdf_bytes(title), "application/pdf")})
@@ -166,7 +193,22 @@ def run(factory):
 def main():
     if "--live" not in sys.argv:
         raise SystemExit("Explicit --live required. Read module instructions first.")
-    run(lambda: httpx.Client(base_url=ORIGIN, headers={"Origin": ORIGIN}, timeout=90))
+    base = ORIGIN
+    if "--render-local" in sys.argv:
+        if os.getenv("NCET_DEMO_SEED_ONCE") != "synthetic-v2":
+            raise SystemExit("Private opt-in flag required for Render-local execution.")
+        base = "http://127.0.0.1:" + str(int(os.getenv("PORT", "10000")))
+        with httpx.Client(base_url=base, timeout=5, trust_env=False) as probe:
+            for _ in range(90):
+                try:
+                    if probe.get("/healthz").status_code == 200:
+                        break
+                except httpx.HTTPError:
+                    pass
+                time.sleep(2)
+            else:
+                raise SystemExit("Demo seed skipped: local API did not become healthy.")
+    run(lambda: httpx.Client(base_url=base, headers={"Origin": ORIGIN}, timeout=90, trust_env=False))
 
 
 if __name__ == "__main__":
