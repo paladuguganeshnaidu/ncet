@@ -298,9 +298,10 @@ $('#assign-form').addEventListener('submit',async e=>{e.preventDefault();if(!sel
    const instructions=$('#auto-review-instructions').value.trim();
    if(instructions.length<10)return say('Explain what the AI should check against the reference PDF.',true);
    rules=[
-    {id:'reference_alignment',title:'Reference PDF structure and required content',type:'semantic',required:true,value:'',weight:40,instructions:'Check the submission against the uploaded HOD reference PDF. Identify missing sections, mismatched format and incomplete work. HOD review priorities: '+instructions},
+    {id:'reference_alignment',title:'Reference PDF structure and required content',type:'semantic',required:true,value:'',weight:30,instructions:'Check the submission against the uploaded HOD reference PDF, including page dimensions, typography, section order, headings, tables and other observable layout. Identify missing sections, mismatched format and incomplete work. HOD review priorities: '+instructions},
     {id:'claim_evidence',title:'Evidence and factual completeness',type:'semantic',required:true,value:'',weight:30,instructions:'Evaluate whether important factual claims have support in the submitted document. Flag missing, ambiguous or unverifiable evidence. HOD review priorities: '+instructions},
-    {id:'numerical_consistency',title:'Numerical and logical consistency',type:'semantic',required:true,value:'',weight:20,instructions:'Check reported totals, percentages, dates and internal contradictions where applicable; quote exact submitted evidence. HOD review priorities: '+instructions},
+    {id:'numerical_consistency',title:'Numerical and logical consistency',type:'semantic',required:true,value:'',weight:15,instructions:'Check reported totals, percentages, dates and internal contradictions where applicable; quote exact submitted evidence. HOD review priorities: '+instructions},
+    {id:'citation_integrity',title:'Citation and attribution quality',type:'semantic',required:false,value:'',weight:15,instructions:'Check that quoted or externally attributed content is clearly identified and citations are internally consistent. Do not infer plagiarism or verify external sources without access.'},
     {id:'writing_quality',title:'Professional writing quality',type:'grammar',required:false,value:'',weight:10,instructions:'Review organization, wording and clarity, quoting the submission where possible.'}
    ];
  }else if(useAI){if(!$('#review-confirm').checked)return say('Review the AI rule drafts for every selected PDF first.',true)}
