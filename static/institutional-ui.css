@@ -115,6 +115,7 @@ button,a,input,select,textarea,summary{touch-action:manipulation}
  border:1px solid var(--ncet-line)
 }
 :where(.student-modern,.student-public) .student-profile-intro :is(h2,h3,p){color:var(--ncet-blue)!important}
+:where(.student-modern,.student-public) .student-profile-intro .eyebrow{color:#9A4A0A!important}
 :where(.student-modern,.student-public) .student-tabs{
  overflow-x:auto;overscroll-behavior-x:contain;flex-wrap:nowrap
 }
