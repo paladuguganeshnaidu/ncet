@@ -970,6 +970,8 @@ def evaluate_submission(submission_id:int):
                 'For broad writing-quality checks cite a short representative passage; do not quote the entire document. '
                 'Never invent supporting text, assess alleged AI authorship from style, or decide final approval. '
                 'The reference PDF is an expected assignment/template, not evidence of plagiarism. '
+                'Use reference and submission layout metadata for page geometry and font checks; '
+                'never claim visual image, signature or table rendering checks that are not observable. '
                 'Ground evidence only in the submitted document. If references contradict instructions, flag uncertainty.',
                 {'rules':[x.model_dump() for x in rules], 'task_instructions':task_notes[:4000],
                  'reference_text':reference_excerpt,'document_text':paged,'evidence_passages':passages,
