@@ -42,6 +42,7 @@ ROWS = [
     ("1NC99ME906DEMO", "Nandita Rao (Demo)", "Mechanical Engineering", 1, "Design Optimization Study", ["CAD","ANSYS","MATLAB","Python","SolidWorks","Simulation","Excel","Data Analysis","Git","Engineering Drawing"]),
 ]
 STAFF = "demo.verifyflow.faculty"
+EXTRA_STAFF = (("demo.verifyflow.faculty2", "Lakshmi Rao (Demo Faculty)"), ("demo.verifyflow.faculty3", "Suresh Bhat (Demo Faculty)"), ("demo.verifyflow.faculty4", "Priya Menon (Demo Faculty)"))
 
 
 def check(c, method, path, status=200, **kwargs):
@@ -101,7 +102,7 @@ def run(factory):
             raise RuntimeError("Configured HOD is not assigned to Computer Applications")
         accounts = check(admin, "GET", "/api/users")["items"]
         existing = {u["username"].lower() for u in accounts}
-        reserved = {row[0].lower() for row in ROWS} | {STAFF}
+        reserved = {row[0].lower() for row in ROWS} | {STAFF} | {u for u, _ in EXTRA_STAFF}
         # Never overwrite real or partially seeded accounts.
         if existing & reserved:
             print("DEMO QA STOP: reserved demo accounts exist; no duplicate writes attempted.", flush=True)
@@ -118,6 +119,12 @@ def run(factory):
             "username": STAFF, "display_name": "Ravi Prakash (Demo Faculty)", "role": "staff",
             "department": DEPT, "password": staff_password})
         staff, _ = session(stack, factory, STAFF, staff_password, "staff")
+        faculty = [(staff, staff_data)]
+        for username, name in EXTRA_STAFF:
+            password = secrets.token_urlsafe(30)
+            data = check(admin, "POST", "/api/users", 201, json={"username": username, "display_name": name, "role": "staff", "department": DEPT, "password": password})
+            member, _ = session(stack, factory, username, password, "staff")
+            faculty.append((member, data))
         batch = check(admin, "POST", "/api/bca/students/enroll", json={"students": [
             {"usn": usn, "full_name": name, "branch": dept, "semester": sem}
             for usn, name, dept, sem, _, _ in ROWS]})
@@ -169,15 +176,18 @@ def run(factory):
         if len(ids) != len(names):
             raise RuntimeError("Task batch readback mismatch")
         rules = [{"id": "header", "title": "Mandatory heading", "type": "required_heading", "required": True, "value": "Academic Report", "instructions": ""}]
-        check(hod, "POST", "/api/tasks/assign", json={"task_ids": ids, "staff_id": staff_data["id"], "notes": "[DEMO] Prepare a sample academic report.", "rules": rules})
+        for n, (_, data) in enumerate(faculty):
+            check(hod, "POST", "/api/tasks/assign", json={"task_ids": ids[n*3:(n+1)*3], "staff_id": data["id"], "notes": "[DEMO] Prepare a sample academic report.", "rules": rules})
         check(staff, "GET", f"/api/tasks/{ids[0]}/reference")
         check(staff, "POST", f"/api/tasks/{ids[0]}/submit", 201, files={"file": ("demo-completed.pdf", pdf_bytes("Sample completion"), "application/pdf")})
         check(hod, "POST", f"/api/tasks/{ids[1]}/hold", params={"hold": "true"})
         check(staff, "POST", f"/api/tasks/{ids[2]}/submit", 201, files={"file": ("demo-completed-2.pdf", pdf_bytes("Sample completion two"), "application/pdf")})
+        doc_ids = []
         for title in ("Academic audit sample", "Course outcomes sample", "Lab inventory sample", "Lesson plan sample", "Workshop report sample", "Project review sample", "Library review sample", "Seminar report sample", "Attendance summary sample", "Quality checklist sample"):
             result = check(staff, "POST", "/api/documents", 201, data={"title": "[DEMO] " + title, "category": "Academic Audit",
                            "year": "2026-27", "description": "Fictional academic document for demonstration only."},
                            files={"file": ("demo-report.pdf", pdf_bytes(title), "application/pdf")})
+            doc_ids.append(result["id"])
             check(staff, "GET", f"/api/documents/{result['id']}/file")
         for c, paths in ((admin, ("/api/users", "/api/audit", "/api/bca/students")),
                          (hod, ("/api/bca/cases", "/api/tasks/dashboard", "/api/tasks/staff")),
@@ -186,7 +196,28 @@ def run(factory):
                          (iqac, ("/api/documents", "/api/community/posts"))):
             for path in paths:
                 check(c, "GET", path)
-        print("DEMO QA COMPLETE: synthetic records created; external AI, worker completion and browser clicks require separate verification.", flush=True)
+        if os.getenv("NCET_DEMO_SEED_ONCE") == "synthetic-v2":
+            # Only approve after the genuine worker moves the synthetic item to a reviewable state.
+            pending_docs = set(doc_ids)
+            pending_tasks = {ids[0], ids[2]}
+            for _ in range(18):
+                records = check(hod, "GET", "/api/documents")["items"]
+                for item in records:
+                    if item["id"] in pending_docs and item["status"] in ("pending", "manual_review"):
+                        check(hod, "POST", f"/api/documents/{item['id']}/review", json={"decision": "approved", "note": "[DEMO] Approved sample only; not an official academic record."})
+                        pending_docs.remove(item["id"])
+                records = check(hod, "GET", "/api/tasks")["items"]
+                for item in records:
+                    if item["id"] in pending_tasks and item["state"] in ("awaiting_hod", "manual_review", "correction_required"):
+                        check(hod, "POST", f"/api/tasks/{item['id']}/decide", json={"decision": "approved", "note": "[DEMO] Manual review of synthetic task only."})
+                        pending_tasks.remove(item["id"])
+                if not pending_docs and not pending_tasks:
+                    break
+                time.sleep(5)
+            print(f"DEMO WORKER READBACK: {len(doc_ids)-len(pending_docs)} documents and {2-len(pending_tasks)} tasks approved; remaining worker items {len(pending_docs)+len(pending_tasks)}", flush=True)
+            check(principal, "GET", "/api/documents")
+            check(iqac, "GET", "/api/tasks")
+        print("DEMO QA COMPLETE: synthetic records created; browser clicks and external AI accuracy require separate verification.", flush=True)
         return True
 
 
