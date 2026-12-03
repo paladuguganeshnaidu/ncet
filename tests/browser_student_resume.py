@@ -46,6 +46,33 @@ with TestClient(app) as client:
     portfolio_pdf_bytes=portfolio_pdf.content
 assert 'Student Project' in html and 'Programming Certificate' in html
 
+# Measure actual computed foreground and opaque background rather than trusting CSS declarations.
+# The profile uses opaque solid surfaces for the header and biography.
+CONTRAST_SCRIPT = """el => {
+    const parse = value => value.match(/[\\d.]+/g).map(Number);
+    const luminance = rgb => rgb.slice(0,3).map(v => {
+        v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+    }).reduce((sum,v,i) => sum + v * [.2126,.7152,.0722][i],0);
+    const foreground = parse(getComputedStyle(el).color);
+    let bg = [255,255,255];
+    for (let node=el; node; node=node.parentElement) {
+        const color = parse(getComputedStyle(node).backgroundColor);
+        if (color.length===3 || color[3]===1) { bg=color; break; }
+    }
+    const a=luminance(foreground), b=luminance(bg);
+    return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+}"""
+
+def assert_profile_contrast(page, width):
+    for selector in ('.resume-intro', '.resume-about', '.resume-heading h1',
+                     '.resume-subtitle', '.resume-usn', '.resume-overline',
+                     '.resume-anchors a[aria-selected="true"]',
+                     '.resume-anchors a[aria-selected="false"]', '.resume-disclaimer p'):
+        for element in page.locator(selector).all():
+            if element.is_visible():
+                ratio = element.evaluate(CONTRAST_SCRIPT)
+                assert ratio >= 4.5, (width, selector, ratio)
+
 with sync_playwright() as p:
     browser=launch_chromium(p,headless=True)
     context=browser.new_context(viewport={'width':320,'height':850},device_scale_factor=1,
@@ -89,6 +116,7 @@ with sync_playwright() as p:
         assert page.locator('.resume-anchors[role="tablist"]').count()==1
         assert page.locator('.resume-section:not([hidden])').count()==1
         assert page.locator('#about').is_visible()
+        assert_profile_contrast(page, width)
         assert page.get_by_role('link',name='Download portfolio PDF').get_attribute('href')=='/students/profile/1NC24CS150/portfolio.pdf'
         assert page.locator('.resume-owner-prompt').count()==0
         assert page.get_by_role('link',name='Student sign in · Edit & publish').count()==0
@@ -134,6 +162,7 @@ with sync_playwright() as p:
     page.route('http://ncet.test/**',serve)
     page.goto('http://ncet.test/students/profile/1NC24CS150',wait_until='load')
     assert page.locator('.resume-section:visible').count()==6
+    assert_profile_contrast(page, 390)
     assert page.locator('.resume-anchors[role="tablist"]').count()==0
     nojs.close()
     browser.close()
