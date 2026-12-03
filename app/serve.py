@@ -79,11 +79,12 @@ def main() -> int:
     children: list[subprocess.Popen] = []
     interrupted = False
     demo_job = None
+    probe_job = None
 
     def terminate_children(*_):
         nonlocal interrupted
         interrupted = True
-        for child in children + ([demo_job] if demo_job is not None else []):
+        for child in children + ([demo_job] if demo_job is not None else []) + ([probe_job] if probe_job is not None else []):
             if child.poll() is None:
                 child.terminate()
 
@@ -98,7 +99,13 @@ def main() -> int:
             # Optional operator-requested demo job; failure must not stop the production API.
             demo_job = subprocess.Popen([sys.executable, '-m', 'app.demo_seed', '--live', '--render-local'])
             log.info('Opt-in synthetic demo job started.')
+        if os.getenv('NCET_AI_PROBE_RUN_ID'):
+            probe_job = subprocess.Popen([sys.executable, '-m', 'app.ai_review_probe'])
+            log.info('Opt-in AI review connectivity probe started.')
         while not interrupted:
+            if probe_job is not None and probe_job.poll() is not None:
+                log.info('AI review probe exited with status %s.', probe_job.returncode)
+                probe_job = None
             if demo_job is not None and demo_job.poll() is not None:
                 log.info('Synthetic demo job exited with status %s.', demo_job.returncode)
                 demo_job = None
@@ -111,7 +118,7 @@ def main() -> int:
             time.sleep(1)
     finally:
         terminate_children()
-        for child in children + ([demo_job] if demo_job is not None else []):
+        for child in children + ([demo_job] if demo_job is not None else []) + ([probe_job] if probe_job is not None else []):
             try:
                 child.wait(timeout=15)
             except subprocess.TimeoutExpired:
