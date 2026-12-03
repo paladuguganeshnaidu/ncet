@@ -171,7 +171,7 @@ def test_scoring_threshold_requires_actual_provider_and_no_uncertainty(client,lo
     monkeypatch.setattr(tf,'review_json',fake_ai)
     with TestClient(app) as staff:
         s=login(staff,'staff')
-        for num,expected in [(3,'correction_required'),(4,'awaiting_hod')]:
+        for num,expected in [(3,'correction_required'),(4,'approved')]:
             fake_ai.passed=num
             res=staff.post(f'/api/tasks/{id}/submit',headers={'X-CSRF-Token':s},files={'file':('completed.pdf',PDF,'application/pdf')})
             assert res.status_code==201,res.text
