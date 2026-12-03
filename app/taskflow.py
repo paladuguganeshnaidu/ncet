@@ -224,7 +224,7 @@ def task_json(t,staff,decisions,latest_revision=0):
             'decisions':[{'decision':decision,'note':note,'at':created_at.isoformat()}
                          for decision,note,created_at in decisions],
             'deadline':deadline_iso(t.deadline),
-            'overdue':bool(t.deadline and t.state not in ('approved','unassigned','verifying','awaiting_hod','manual_review') and
+            'overdue':bool(t.deadline and t.state not in ('approved','unassigned') and
                            t.deadline.replace(tzinfo=t.deadline.tzinfo or timezone.utc)<utcnow()),
             'updated_at':t.updated_at.isoformat()}
 
