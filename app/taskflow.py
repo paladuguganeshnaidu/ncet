@@ -224,7 +224,7 @@ def task_json(t,staff,decisions,latest_revision=0):
             'decisions':[{'decision':decision,'note':note,'at':created_at.isoformat()}
                          for decision,note,created_at in decisions],
             'deadline':deadline_iso(t.deadline),
-            'overdue':bool(t.deadline and t.state not in ('approved','unassigned') and
+            'overdue':bool(t.deadline and t.state not in ('approved','unassigned','verifying','awaiting_hod','manual_review') and
                            t.deadline.replace(tzinfo=t.deadline.tzinfo or timezone.utc)<utcnow()),
             'updated_at':t.updated_at.isoformat()}
 
@@ -927,6 +927,7 @@ def evaluate_submission(submission_id:int):
             'submission_timing':timing,'authorship_status':'not_determinable_from_document',
             'authorship_note':'Writing style cannot prove human or AI authorship; HOD should check drafts and provenance.'}
     state='manual_review'
+    output['decision']={'state':state,'reason':'Assessment unavailable or incomplete; human review required.','threshold':75,'source':'automated_review'}
     try:
         extracted=extract_document(file_name,data)
         output['document_signals']=document_signals(extracted)
@@ -977,7 +978,7 @@ def evaluate_submission(submission_id:int):
                                'When no verifiable submitted text supports a finding, mark uncertain.'},
                 max_tokens=min(8192,max(4096,800+700*len(rules))))
             validated=raw.get('evaluations')
-            if not isinstance(validated,list):raise ValueError('Missing AI evaluations')
+            if not isinstance(validated,list) or not validated:raise ValueError('Missing AI evaluations')
             for item in validated:
                 if not isinstance(item,dict):continue
                 rid=item.get('rule_id');status=item.get('result')
